@@ -1,3 +1,6 @@
+[![Captura-de-pantalla-2025-08-27-080423.png](https://i.postimg.cc/BbTW4WLk/Captura-de-pantalla-2025-08-27-080423.png)](https://postimg.cc/Zv5sxMLx)
+[![Captura-de-pantalla-2025-08-27-080558.png](https://i.postimg.cc/fywCt1q6/Captura-de-pantalla-2025-08-27-080558.png)](https://postimg.cc/zbcK42rj)
+
 # BookFinder - Aplicación de Búsqueda de Libros
 
 Una aplicación móvil híbrida desarrollada con React Native y Expo que permite buscar libros utilizando la Google Books API, ver detalles completos y gestionar una lista de favoritos.
