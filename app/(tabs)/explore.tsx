@@ -1,110 +1,204 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import React, { useEffect, useState } from 'react';
+import { Alert, FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
 
-import { Collapsible } from '@/components/Collapsible';
-import { ExternalLink } from '@/components/ExternalLink';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
+import { BookCard } from '@/components/BookCard';
+import { EmptyState } from '@/components/EmptyState';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
-import { IconSymbol } from '@/components/ui/IconSymbol';
+import { Colors } from '@/constants/Colors';
+import { useColorScheme } from '@/hooks/useColorScheme';
+import { FavoritesStorageService } from '@/services/favoritesStorage';
+import { Book } from '@/types/book';
 
-export default function TabTwoScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#D0D0D0', dark: '#353636' }}
-      headerImage={
-        <IconSymbol
-          size={310}
-          color="#808080"
-          name="chevron.left.forwardslash.chevron.right"
-          style={styles.headerImage}
+export default function FavoritesScreen() {
+  const [favorites, setFavorites] = useState<Book[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const colorScheme = useColorScheme();
+  const colors = Colors[colorScheme ?? 'light'];
+
+  useEffect(() => {
+    loadFavorites();
+  }, []);
+
+  const loadFavorites = async () => {
+    try {
+      setLoading(true);
+      const favoritesList = await FavoritesStorageService.getFavorites();
+      setFavorites(favoritesList);
+    } catch (error) {
+      Alert.alert('Error', 'No se pudieron cargar los favoritos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBookPress = (book: Book) => {
+    router.push({
+      pathname: '/book-details',
+      params: { bookId: book.id }
+    });
+  };
+
+  const handleRemoveFavorite = async (book: Book) => {
+    Alert.alert(
+      'Remover de favoritos',
+      `¿Estás seguro de que quieres remover "${book.title}" de tus favoritos?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Remover',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await FavoritesStorageService.removeFromFavorites(book.id);
+              setFavorites(prev => prev.filter(fav => fav.id !== book.id));
+              Alert.alert('Éxito', 'Libro removido de favoritos');
+            } catch (error) {
+              Alert.alert('Error', 'No se pudo remover de favoritos');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleClearAllFavorites = () => {
+    Alert.alert(
+      'Limpiar favoritos',
+      '¿Estás seguro de que quieres remover todos los libros de favoritos?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Limpiar todo',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await FavoritesStorageService.clearFavorites();
+              setFavorites([]);
+              Alert.alert('Éxito', 'Todos los favoritos han sido removidos');
+            } catch (error) {
+              Alert.alert('Error', 'No se pudieron limpiar los favoritos');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const renderBookItem = ({ item }: { item: Book }) => (
+    <BookCard
+      book={item}
+      onPress={handleBookPress}
+      showFavoriteButton={true}
+      isFavorite={true}
+      onFavoritePress={handleRemoveFavorite}
+    />
+  );
+
+  const renderContent = () => {
+    if (loading) {
+      return <LoadingSpinner message="Cargando favoritos..." />;
+    }
+
+    if (favorites.length === 0) {
+      return (
+        <EmptyState
+          title="No tienes favoritos"
+          message="Los libros que agregues a favoritos aparecerán aquí"
+          icon="❤️"
         />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Explore</ThemedText>
-      </ThemedView>
-      <ThemedText>This app includes example code to help you get started.</ThemedText>
-      <Collapsible title="File-based routing">
-        <ThemedText>
-          This app has two screens:{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/explore.tsx</ThemedText>
+      );
+    }
+
+    return (
+      <FlatList
+        data={favorites}
+        renderItem={renderBookItem}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.listContainer}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <View style={styles.headerContent}>
+              <ThemedText style={[styles.resultsText, { color: colors.text }]}>
+                {favorites.length} libro{favorites.length !== 1 ? 's' : ''} en favoritos
+              </ThemedText>
+              <TouchableOpacity
+                onPress={handleClearAllFavorites}
+                style={[styles.clearButton, { backgroundColor: colors.tint }]}
+              >
+                <ThemedText style={styles.clearButtonText}>Limpiar todo</ThemedText>
+              </TouchableOpacity>
+            </View>
+          </View>
+        }
+      />
+    );
+  };
+
+  return (
+    <ThemedView style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+      
+      <View style={styles.titleHeader}>
+        <ThemedText style={[styles.title, { color: colors.text }]}>
+          Mis Favoritos
         </ThemedText>
-        <ThemedText>
-          The layout file in <ThemedText type="defaultSemiBold">app/(tabs)/_layout.tsx</ThemedText>{' '}
-          sets up the tab navigator.
+        <ThemedText style={[styles.subtitle, { color: colors.tabIconDefault }]}>
+          Tus libros guardados
         </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/router/introduction">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Android, iOS, and web support">
-        <ThemedText>
-          You can open this project on Android, iOS, and the web. To open the web version, press{' '}
-          <ThemedText type="defaultSemiBold">w</ThemedText> in the terminal running this project.
-        </ThemedText>
-      </Collapsible>
-      <Collapsible title="Images">
-        <ThemedText>
-          For static images, you can use the <ThemedText type="defaultSemiBold">@2x</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">@3x</ThemedText> suffixes to provide files for
-          different screen densities
-        </ThemedText>
-        <Image source={require('@/assets/images/react-logo.png')} style={{ alignSelf: 'center' }} />
-        <ExternalLink href="https://reactnative.dev/docs/images">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Custom fonts">
-        <ThemedText>
-          Open <ThemedText type="defaultSemiBold">app/_layout.tsx</ThemedText> to see how to load{' '}
-          <ThemedText style={{ fontFamily: 'SpaceMono' }}>
-            custom fonts such as this one.
-          </ThemedText>
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/versions/latest/sdk/font">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Light and dark mode components">
-        <ThemedText>
-          This template has light and dark mode support. The{' '}
-          <ThemedText type="defaultSemiBold">useColorScheme()</ThemedText> hook lets you inspect
-          what the user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Animations">
-        <ThemedText>
-          This template includes an example of an animated component. The{' '}
-          <ThemedText type="defaultSemiBold">components/HelloWave.tsx</ThemedText> component uses
-          the powerful <ThemedText type="defaultSemiBold">react-native-reanimated</ThemedText>{' '}
-          library to create a waving hand animation.
-        </ThemedText>
-        {Platform.select({
-          ios: (
-            <ThemedText>
-              The <ThemedText type="defaultSemiBold">components/ParallaxScrollView.tsx</ThemedText>{' '}
-              component provides a parallax effect for the header image.
-            </ThemedText>
-          ),
-        })}
-      </Collapsible>
-    </ParallaxScrollView>
+      </View>
+
+      {renderContent()}
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  headerImage: {
-    color: '#808080',
-    bottom: -90,
-    left: -35,
-    position: 'absolute',
+  container: {
+    flex: 1,
   },
-  titleContainer: {
+  titleHeader: {
+    paddingHorizontal: 16,
+    paddingTop: 60,
+    paddingBottom: 16,
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontSize: 16,
+  },
+  listContainer: {
+    paddingBottom: 20,
+  },
+  header: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  headerContent: {
     flexDirection: 'row',
-    gap: 8,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  resultsText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  clearButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  clearButtonText: {
+    fontSize: 12,
+    color: 'white',
+    fontWeight: '500',
   },
 });
